@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Radar Part 1 Lab</title>
+<title>Radar Course Lab</title>
+<meta name="claude:search" content="An interactive study course for a university radar systems class: radar basics, I/Q and the data cube, ranging with the matched filter, Barker pulse compression, and Doppler processing with range-Doppler maps. Each chapter explains and derives the formulas, has worked examples, live labs with sliders and plots, a parameter calculator and a self-check quiz.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -140,18 +141,18 @@ html{scroll-behavior:smooth}
 <body>
 
 <header class="top"><div class="in">
-  <div class="brand">Radar · Part 1</div>
+  <div class="brand">Radar · Parts 1–2</div>
   <nav class="toc" aria-label="Sections">
-    <a href="#basics" data-sec="basics">1 Basics</a><a href="#dsp" data-sec="dsp">2 DSP</a><a href="#ranging" data-sec="ranging">3 Ranging &amp; MF</a><a href="#barker" data-sec="barker">4 Barker</a><a href="#calc">Calculator</a><a href="#quiz">Quiz</a>
+    <a href="#basics" data-sec="basics">1 Basics</a><a href="#dsp" data-sec="dsp">2 DSP</a><a href="#ranging" data-sec="ranging">3 Ranging &amp; MF</a><a href="#barker" data-sec="barker">4 Barker</a><a href="#doppler" data-sec="doppler">5 Doppler</a><a href="#calc">Calculator</a><a href="#quiz">Quiz</a>
   </nav>
   <div class="score" id="scoreTop">score 0 / 0</div>
 </div></header>
 
 <div class="wrap">
 <div class="hero">
-  <div class="eyebrow">Radar Systems &amp; Remote Sensing · weeks 1–4</div>
-  <h1>Radar Part 1 Lab</h1>
-  <p>A study course for the first part of the class. Each chapter explains the idea from the start, derives the formulas step by step, works through numerical examples, and then gives you a lab where you can change the parameters and see the result. Slide references point back to the lecture PDFs (for example "week 3a p.3").</p>
+  <div class="eyebrow">Radar Systems &amp; Remote Sensing · weeks 1–7</div>
+  <h1>Radar Course Lab</h1>
+  <p>A study course for project Parts 1 and 2. Chapters 1–4 cover Part 1 (Barker ranging); chapter 5 covers Part 2 (target speed, M pulses, Doppler DFT and the range-Doppler map). Each chapter explains the idea from the start, derives the formulas step by step, works through numerical examples, and then gives you a lab where you can change the parameters and see the result. Slide references point back to the lecture PDFs (for example "week 3a p.3").</p>
   <p>Suggested way to use it: read a step, open the worked example and try it yourself before expanding the solution, then play with the lab until the "Try it" tasks make sense. Tick each chapter as done at the bottom of it.</p>
   <div class="legend"><span class="c-tx">transmitted pulse</span><span class="c-echo">received echo</span><span class="c-mf">matched-filter output</span></div>
   <div class="path">
@@ -159,6 +160,7 @@ html{scroll-behavior:smooth}
     <a href="#dsp"><span>Chapter 2 · week 2</span><b>DSP for radar</b><span>I/Q, sampling, PRI/PRF/DC, data cube, DTFT and DFT</span></a>
     <a href="#ranging"><span>Chapter 3 · week 3</span><b>Ranging &amp; matched filter</b><span>resolution, ambiguity, bins, signal model, MF</span></a>
     <a href="#barker"><span>Chapter 4 · week 4</span><b>Pulse compression</b><span>energy vs resolution, Barker codes, sidelobes</span></a>
+    <a href="#doppler"><span>Chapter 5 · weeks 6–7 · Part 2</span><b>Doppler &amp; range-Doppler</b><span>f_D = 2v/λ, slow-time DFT, Δv, aliasing, range-Doppler map</span></a>
   </div>
 </div>
 
@@ -850,20 +852,252 @@ print("range:", k_hat*c/(2*fs))
 </section>
 
 <!-- =====================================================================
+     CHAPTER 5
+===================================================================== -->
+<section class="topic" id="doppler">
+  <div class="eyebrow">Chapter 5 · weeks 6a, 7a, 7b, 7c</div>
+  <h2>Doppler processing, the pulse burst and the range-Doppler map</h2>
+  <p>Chapters 3 and 4 used one pulse to find <i>where</i> the target is. This chapter uses a burst of M pulses to find <i>how fast</i> it moves. This is project Part 2: target speed v and number of pulses M become inputs, then you take the DFT across pulses at the target's range bin, estimate the speed and Doppler bin, and draw the range-Doppler map.</p>
+
+  <div class="step" id="d-what">
+    <h3><span class="n">5.1</span>What the Doppler shift is</h3>
+    <p>A moving target changes the frequency of the wave it reflects. If the radar transmits a carrier of frequency f<sub>c</sub>, the echo comes back at f<sub>c</sub> + f<sub>D</sub> (week 6a p.3). The lecture's figure: an approaching car or aircraft "compresses" the wave, a receding one stretches it.</p>
+    <div class="eq">\[ f_D = \frac{2v}{c}\,f_c = \frac{2v}{\lambda} \]</div>
+    <ul>
+      <li><b>The 2</b> is there for the same reason as in R = ct/2: the path changes on the way out <i>and</i> on the way back. (The slide's first line, f<sub>c</sub>v/c, is the one-way shift; the radar sees twice that, as derived on week 6a p.5 and used in week 7a p.5: f<sub>D</sub> = 2v f<sub>c</sub>/c.)</li>
+      <li><b>v is the radial speed</b>, along the line of sight. For an aircraft flying at angle ψ to the line of sight, v = v<sub>a</sub>·cos ψ. Flying across the beam (ψ = 90°) gives f<sub>D</sub> = 0 (week 6a p.3 figure).</li>
+      <li><b>Sign (course convention):</b> the course writes R(t) = R₀ − v·t, "ο στόχος πλησιάζει το RADAR με ταχύτητα v". So v &gt; 0 means <b>approaching</b> and gives <b>positive</b> f<sub>D</sub>. Receding targets have negative f<sub>D</sub>.</li>
+    </ul>
+    <div class="formulas"><span class="f"><b>Doppler</b> f_D = 2v/λ</span><span class="f"><b>Speed back</b> v = f_D·λ/2</span><span class="f"><b>Wavelength</b> λ = c/f_c</span></div>
+    <details class="worked"><summary><span>Worked example</span> How big is a Doppler shift?</summary>
+      <div class="body">
+        <p>A car at 30 m/s seen by a 77 GHz automotive radar: λ = 3·10⁸/77·10⁹ = 3.9 mm, f<sub>D</sub> = 2 × 30 / 0.0039 = 15.4 kHz.</p>
+        <p>An aircraft at 250 m/s seen by a 2 GHz (S-band) radar: λ = 0.15 m, f<sub>D</sub> = 2 × 250 / 0.15 = 3.33 kHz.</p>
+        <p>Compare with the pulse bandwidth (MHz): f<sub>D</sub> is tiny. That is why one pulse cannot measure it, and we need many pulses (5.3).</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="step" id="d-model">
+    <h3><span class="n">5.2</span>The baseband signal model with Doppler</h3>
+    <p>This is the derivation on week 6a p.5. Start from the Part 1 model, but let the range change with time.</p>
+    <ol>
+      <li><b>Passband pulse:</b> \(x_{PB}(t) = a(t)\,e^{j2\pi f_c t}\), where a(t) is the envelope (your Barker pulse).</li>
+      <li><b>Moving target:</b> R(t) = R₀ − v·t. The echo is the pulse delayed by 2R(t)/c:
+        <div class="eq">\[ y(t) = a\!\left(t-\tfrac{2R(t)}{c}\right) e^{j2\pi f_c\left(t-\frac{2R(t)}{c}\right)} \]</div></li>
+      <li><b>Expand the phase</b> with R(t) = R₀ − vt:
+        <div class="eq">\[ e^{j2\pi f_c t}\cdot e^{-j2\pi f_c\frac{2R_0}{c}}\cdot e^{\,j2\pi f_c\frac{2v}{c}t} \]</div>
+        The last factor is the Doppler term, with \(f_D = 2vf_c/c\) (circled in red on the slide).</li>
+      <li><b>Demodulate</b> (remove \(e^{j2\pi f_c t}\)) and neglect the tiny change of the envelope delay. The <b>baseband</b> echo is
+        <div class="eq">\[ \boxed{\,y(t) \simeq a\!\left(t-\tfrac{2R_0}{c}\right)\,e^{-j\frac{4\pi f_c}{c}R_0}\;e^{\,j2\pi f_D t}\,} \]</div>
+        Three factors: the <b>delayed pulse</b> (Part 1), a <b>constant phase</b> −4πR₀/λ (same for every pulse), and a slowly rotating <b>Doppler phasor</b>.</li>
+      <li><b>Sample it on the data-cube grid</b> (week 6a p.6, week 7b p.4 step 1): sample n of pulse m is taken at t = n/f<sub>s</sub> + mT, with T = PRI:
+        <div class="eq">\[ y[n,m] = \sqrt{P_r}\;a[n-k_0]\;e^{-j\frac{4\pi R_0}{\lambda}}\;e^{\,j2\pi f_D\frac{n}{f_s}}\;e^{\,j2\pi f_D mT} \]</div></li>
+    </ol>
+    <div class="box key"><div class="lbl">The key observation · week 7a p.2</div>
+      <p>"Το αποτέλεσμα του Doppler είναι exp(+j2πf<sub>D</sub>(n/f<sub>s</sub> + mT))". Split it:</p>
+      <ul>
+        <li><b>Inside one pulse</b> (m fixed, n = 0…N−1): the phase changes by 2πf<sub>D</sub>τ over the whole pulse. With f<sub>D</sub> = 3 kHz and τ = 3 µs that is 0.06 rad, so it is practically constant ("είναι σταθερό για τον παλμό"). One pulse cannot see Doppler.</li>
+        <li><b>Across pulses</b> (n fixed, m = 0…M−1): the phase advances by 2πf<sub>D</sub>T every pulse. Over M pulses this becomes a clear rotating phasor: a complex tone in <b>slow time</b>. That is what we measure.</li>
+      </ul>
+    </div>
+    <div class="box"><div class="lbl">Two approximations to state in your report</div>
+      <ul>
+        <li><b>No range migration:</b> the target moves v·M·T during the burst. If that is much smaller than one range bin c/(2f<sub>s</sub>), keep k₀ the same for all pulses. Example: 150 m/s × 128 × 20 µs = 0.38 m ≪ 15 m.</li>
+        <li><b>No intra-pulse Doppler:</b> 2πf<sub>D</sub>τ ≪ 1, so you can drop \(e^{j2\pi f_D n/f_s}\) and keep only \(e^{j2\pi f_D mT}\).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step" id="d-burst">
+    <h3><span class="n">5.3</span>The pulse burst and the slow-time signal</h3>
+    <p>Transmit M identical pulses, one every T = PRI, and store each received PRI as one column of the data cube y[n, m] (chapter 2.4). Fix the row n<sub>target</sub> = k₀, the target's range bin. Along that row, the samples are (week 7a p.3):</p>
+    <div class="eq">\[ y[n_{target}, m] = B\,e^{\,j2\pi f_D mT}, \qquad m = 0,\dots,M-1 \]</div>
+    <ul>
+      <li>B is a complex constant: amplitude √P<sub>r</sub> (times the chip value at that sample) and the phase −4πR₀/λ. It does not depend on m.</li>
+      <li>This is a complex sinusoid sampled at the <b>slow-time sampling rate 1/T = PRF</b> ("συχνότητα slow-time sampling = 1/T = 1/PRI = PRF"). Its frequency is f<sub>D</sub>.</li>
+      <li>Rows without a target contain only noise (or zeros in a noise-free simulation): "DTFT(y[1,m]) = 0, DTFT(y[5,m]) = 0" on the slide.</li>
+      <li>So measuring speed is a <b>frequency estimation</b> problem on M samples: exactly chapter 2.5 with f<sub>s</sub> → PRF and N → M.</li>
+    </ul>
+  </div>
+
+  <div class="step" id="d-dft">
+    <h3><span class="n">5.4</span>The DFT of the slow-time samples</h3>
+    <p>Chapter 2.5 told us what a windowed complex tone looks like in frequency. With M samples at rate PRF (week 7a p.3):</p>
+    <div class="eq">\[ \text{DTFT}\{y[n_{target},m]\}(f) = B\,\frac{\sin\!\big(\pi(f-f_D)MT\big)}{\sin\!\big(\pi(f-f_D)T\big)}\,e^{j(\cdots)} \]</div>
+    <ul>
+      <li>An <b>asinc</b> centred at f<sub>D</sub>, peak height M·|B|, repeating every PRF. We look at one period, −PRF/2 … +PRF/2.</li>
+      <li>The DFT of M points samples this asinc at M frequencies spaced PRF/M apart:
+        <div class="eq">\[ Y[k] = \sum_{m=0}^{M-1} y[n_{target},m]\,e^{-j2\pi km/M}, \qquad f_k = k\,\frac{PRF}{M} \]</div></li>
+      <li><b>Doppler resolution</b> (boxed on the slide): the main-lobe width sets how close two speeds can be:
+        <div class="eq">\[ \Delta f_D = \frac{PRF}{M} = \frac{1}{MT}\ \text{Hz}, \qquad \Delta v = \frac{\lambda}{2}\,\Delta f_D = \frac{c}{2f_c}\cdot\frac{PRF}{M} \]</div>
+        MT is the burst duration (the CPI). Longer observation → finer Doppler resolution. f<sub>s</sub> has nothing to do with it.</li>
+    </ul>
+    <h4>From the peak index to a speed (the "Doppler bin")</h4>
+    <ol>
+      <li>Compute the DFT with K points (K = M, or more with zero-padding).</li>
+      <li><b>fftshift</b> it, so the frequencies run from −PRF/2 to +PRF/2 and zero Doppler sits in the middle.</li>
+      <li>Find the peak index. With 0-based index k after fftshift (K even):
+        <div class="eq">\[ \hat f_D = \left(k - \tfrac{K}{2}\right)\frac{PRF}{K}, \qquad \hat v = \hat f_D\,\frac{\lambda}{2} \]</div>
+        In MATLAB (1-based index idx): \(\hat f_D = (idx-1-K/2)\cdot PRF/K\).</li>
+      <li>The <b>Doppler bin</b> is that index. Say which convention you use (signed k − K/2, or the MATLAB index after fftshift).</li>
+    </ol>
+    <div class="box key"><div class="lbl">Same structure as ranging</div>
+      <p>Ranging: peak index in fast time → delay → range, accuracy ±ΔR<sub>bin</sub>/2. Doppler: peak index in slow-time frequency → f<sub>D</sub> → speed, accuracy ±Δv/2 (with K = M). If the true speed falls between two bins, the estimate is the nearest bin and the energy leaks into the neighbours (chapter 2.5 leakage).</p>
+    </div>
+    <details class="worked"><summary><span>Worked example</span> The week 7a p.5 sheet: f<sub>c</sub> = 1 GHz, PRF = 1 kHz, M = 32</summary>
+      <div class="body">
+        <p>T = 1/PRF = 1 ms. λ = 3·10⁸/10⁹ = 0.3 m.</p>
+        <p>Δf<sub>D</sub> = 1/(MT) = 1000/32 = <b>31.25 Hz</b> (Doppler resolution).</p>
+        <p>Δv = (c/2f<sub>c</sub>)·Δf<sub>D</sub> = 0.15 × 31.25 = <b>4.6875 m/s</b> (speed resolution). The slide writes 4.68 m/s.</p>
+        <p>32 bins cover f ∈ [−500, 500) Hz, so the measurable speeds are v = (k − 16)·4.6875 for k = 0…31: from <b>−75</b> m/s to <b>+70.31</b> m/s. "Τα 32 bin εξαρτώνται από το PRF".</p>
+        <p>A target at exactly 70.3125 m/s sits on bin 31 (the last one): a clean single peak. At 74.3125 m/s it falls between bins (and near the wrap-around): energy spreads over several bins. That is the pair of plots on week 7c p.4.</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="step" id="d-alias">
+    <h3><span class="n">5.5</span>Doppler aliasing and the PRF trade-off</h3>
+    <p>The slow-time signal is sampled at PRF, so frequencies only make sense inside one period: \(-PRF/2 \le f_D &lt; PRF/2\). Week 7a p.5: "Αν το Doppler f<sub>D</sub> &gt; PRF/2 τότε aliasing, δεν μπορώ να αναγνωρίσω σωστά την ταχύτητα".</p>
+    <div class="eq">\[ |v| &lt; v_{ua} = \frac{\lambda\,PRF}{4} \qquad\text{(maximum unambiguous speed)} \]</div>
+    <p>A faster target shows up at f<sub>D</sub> − PRF (or + PRF): the radar reports a wrong, possibly negative, speed. It is the same wrap-around as range ambiguity (chapter 3.3), but in frequency.</p>
+    <div class="box key"><div class="lbl">The PRF dilemma</div>
+      <p>High PRF → large v<sub>ua</sub> but small R<sub>ua</sub> = c/(2PRF). Low PRF → large R<sub>ua</sub> but small v<sub>ua</sub>. Multiply them:</p>
+      <div class="eq">\[ R_{ua}\cdot v_{ua} = \frac{c}{2PRF}\cdot\frac{\lambda PRF}{4} = \frac{c\,\lambda}{8} \]</div>
+      <p>The product is fixed by the carrier. You cannot have both large; you choose low-, medium- or high-PRF modes for the job.</p>
+    </div>
+    <details class="worked"><summary><span>Worked example</span> Is the week 7c target aliased?</summary>
+      <div class="body">
+        <p>The week 7c slides use PRF = 1 kHz and speed 320 m/s. For no aliasing we need 2v/λ &lt; PRF/2, i.e. λ &gt; 4v/PRF = 1.28 m, so f<sub>c</sub> &lt; 234 MHz. At S-band (λ = 0.15 m) the same target would have f<sub>D</sub> = 4.27 kHz, far above PRF/2 = 500 Hz: it would alias.</p>
+        <p>Lesson for your project: pick f<sub>c</sub>, PRF and v together and check v &lt; λ·PRF/4 (add it as an input check, like R<sub>ua</sub> in Part 1).</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="lab" id="dpLab">
+    <div class="lab-head"><h4>Slow-time DFT lab (project Part 2 a and b)</h4><span class="tag">one range bin, M pulses</span></div>
+    <div class="controls">
+      <div class="ctl"><label for="dpV">Target speed v (+ approaching) <output id="dpVO"></output></label><input type="range" id="dpV" min="-400" max="400" step="1" value="150"></div>
+      <div class="ctl"><label for="dpFc"><span>Carrier f<sub>c</sub></span></label><select id="dpFc"><option value="1e9">1 GHz (week 7a sheet)</option><option value="2e9" selected>2 GHz (S-band)</option><option value="1e10">10 GHz (X-band)</option><option value="7.7e10">77 GHz (automotive)</option></select></div>
+      <div class="ctl"><label for="dpPrf">PRF <output id="dpPrfO"></output></label><input type="range" id="dpPrf" min="0.5" max="60" step="0.5" value="50"></div>
+      <div class="ctl"><label for="dpM">Number of pulses M</label><select id="dpM"><option>8</option><option>16</option><option>32</option><option selected>64</option><option>128</option></select></div>
+      <div class="ctl"><label for="dpK">DFT length</label><select id="dpK"><option value="1" selected>K = M (no zero-padding)</option><option value="8">K = 8M (zero-padded)</option></select></div>
+      <div class="ctl"><label for="dpSnr">SNR per sample <output id="dpSnrO"></output></label><input type="range" id="dpSnr" min="-15" max="40" step="1" value="40"></div>
+    </div>
+    <canvas id="cvDp1" class="short" aria-label="Slow-time samples, real and imaginary parts"></canvas>
+    <canvas id="cvDp2" aria-label="Magnitude of the slow-time DFT against speed"></canvas>
+    <div class="readouts" id="dpRO"></div>
+    <div class="try"><b>Try it</b>
+      <p>1. <b>Rotation.</b> Set v = 0: the slow-time samples are constant (DC), and the DFT peak is at 0 m/s. Increase v and watch Re and Im turn into a sinusoid: faster rotation, higher f<sub>D</sub>.</p>
+      <p>2. <b>Resolution.</b> Choose 1 GHz, PRF 1 kHz, M = 32: you reproduce the week 7a sheet (Δv = 4.69 m/s, speeds −75 … +70.3 m/s). Double M and Δv halves.</p>
+      <p>3. <b>On-grid vs off-grid.</b> With that setup, put v = 70 then 74: the second spreads over many bins (leakage), like week 7c p.4. Switch to K = 8M to see the full asinc behind the M samples.</p>
+      <p>4. <b>Aliasing.</b> Go above v<sub>ua</sub>: the peak re-appears on the other side with the wrong sign. The red status readout tells you.</p>
+      <p>5. <b>Noise.</b> Drop SNR to −10 dB: the samples look random, but the DFT peak still stands out. The DFT is a matched filter for a tone: gain 10·log₁₀M dB.</p>
+    </div>
+  </div>
+
+  <div class="step" id="d-two">
+    <h3><span class="n">5.6</span>Two targets and Doppler resolution</h3>
+    <p>Week 7b p.2 and p.6: two targets in the same range bin with different speeds give the sum of two tones,</p>
+    <div class="eq">\[ y[n,m] = B_1 e^{\,j2\pi f_{D1}mT} + B_2 e^{\,j2\pi f_{D2}mT} \]</div>
+    <ul>
+      <li>The DTFT is the sum of two asincs. If \(|f_{D1}-f_{D2}| &gt; \Delta f_D = PRF/M\), two peaks appear; if it is smaller, the main lobes merge into one ("τότε η υπέρθεση" in a single lump).</li>
+      <li>A detection <b>threshold γ</b> set from the noise level decides which peaks count as targets (week 7b p.6). Sidelobes of a strong target can cross γ, like the range sidelobes of chapter 4.</li>
+    </ul>
+    <div class="box"><div class="lbl">Clutter · week 7b p.5</div>
+      <p>Buildings, ground and sea are stationary, so their echoes sit at <b>zero Doppler</b> (v = 0), often much stronger than the target. "Ο σταθερός στόχος όταν αφορά μη ενδιαφέρον ονομάζεται clutter". Doppler processing separates a moving target from clutter even when they share a range bin: suppress the bins around 0 Hz (a high-pass "notch"), and keep targets with v ≠ 0.</p>
+    </div>
+  </div>
+
+  <div class="step" id="d-rd">
+    <h3><span class="n">5.7</span>The range-Doppler map: the algorithm from the lecture</h3>
+    <p>Week 7b p.4 ("Doppler Processing Algorithm, Summary"), with the pulse-compression step of chapters 3–4 in front of it:</p>
+    <ol>
+      <li><b>Sample</b> y(t) at t = n/f<sub>s</sub> + mT and arrange it as the N×M data cube y[n, m]: N fast-time samples (range bins) per PRI, M pulses.</li>
+      <li><b>Pulse compression</b> (optional but standard): matched-filter every column (every pulse) in fast time, as in Part 1. This gives z[n, m], with the target as a sharp peak at its range bin in every column.</li>
+      <li><b>Doppler DFT</b> along slow time for <b>every</b> range bin n = 0…N−1 ("DFT(y[n,m]) ∀ n"). Apply fftshift along the Doppler dimension.</li>
+      <li><b>Display</b> the N spectra of M points as an image: range on one axis, Doppler or speed on the other, |·| in dB as colour. In MATLAB: <code>imagesc</code> (the slide) with a colorbar.</li>
+    </ol>
+    <p>The slide's note: "Στο Matlab το βήμα 2 μπορεί να υλοποιηθεί με DFT 2D". Strictly a 2-D FFT also transforms fast time; what you want is the FFT along the slow-time dimension only (<code>fft(Z, K, 2)</code> when pulses are columns, i.e. dimension 2), which is what the steps above describe.</p>
+    <p>The week 7c p.5 figure shows the result: the data cube (left) is a bright horizontal stripe at the target's range bin (same magnitude in every pulse, only the phase rotates), and the range-Doppler response (right) turns that stripe into a single spot at (range, speed). With several targets (T1, T2, T3 annotated on the slide) each one is a separate spot, even if two share a range or a speed.</p>
+    <div class="formulas"><span class="f"><b>Range axis</b> R_n = n·c/(2f_s)</span><span class="f"><b>Doppler axis</b> f_k = (k − K/2)·PRF/K</span><span class="f"><b>Speed axis</b> v_k = f_k·λ/2</span></div>
+  </div>
+
+  <div class="lab" id="rdLab">
+    <div class="lab-head"><h4>Range-Doppler lab (project Part 2 c)</h4><span class="tag">Barker-3 · f<sub>c</sub> = 2 GHz · PRF = 10 kHz · f<sub>s</sub> = 4 MHz</span></div>
+    <div class="controls">
+      <div class="ctl"><label for="rdR1">Target 1 range <output id="rdR1O"></output></label><input type="range" id="rdR1" min="600" max="14000" step="10" value="5000"></div>
+      <div class="ctl"><label for="rdV1">Target 1 speed <output id="rdV1O"></output></label><input type="range" id="rdV1" min="-370" max="370" step="1" value="120"></div>
+      <div class="ctl"><label for="rdR2">Target 2 range <output id="rdR2O"></output></label><input type="range" id="rdR2" min="600" max="14000" step="10" value="9000"></div>
+      <div class="ctl"><label for="rdV2">Target 2 speed <output id="rdV2O"></output></label><input type="range" id="rdV2" min="-370" max="370" step="1" value="-200"></div>
+      <div class="ctl"><label for="rdM">Number of pulses M</label><select id="rdM"><option>16</option><option selected>32</option><option>64</option><option>128</option></select></div>
+      <div class="ctl"><label for="rdSnr">SNR per sample <output id="rdSnrO"></output></label><input type="range" id="rdSnr" min="-20" max="30" step="1" value="10"></div>
+      <div class="ctl"><label for="rdMf">Fast-time processing</label><select id="rdMf"><option value="1" selected>Matched filter first (pulse compression)</option><option value="0">Raw y[n,m] (no matched filter)</option></select></div>
+      <div class="ctl"><label for="rdCl">Stationary clutter</label><select id="rdCl"><option value="0" selected>Off</option><option value="1">On (strong echoes at v = 0)</option></select></div>
+    </div>
+    <div class="row"><button id="rdNoise">New noise sample</button></div>
+    <canvas id="cvRdCube" class="tall" aria-label="Data cube magnitude, range against pulse number"></canvas>
+    <canvas id="cvRdMap" class="tall" aria-label="Range-Doppler map, range against speed"></canvas>
+    <canvas id="cvRdCut" class="short" aria-label="Doppler spectrum at target 1 range bin"></canvas>
+    <div class="readouts" id="rdRO"></div>
+    <div class="try"><b>Try it</b>
+      <p>1. <b>Cube vs map.</b> In the cube each target is a horizontal stripe: its magnitude is the same in every pulse, so you cannot see its speed. In the map each becomes one spot at its (range, speed).</p>
+      <p>2. <b>Same range, different speed.</b> Put both targets at 5000 m with speeds 120 and −200 m/s. The cube shows one stripe; the map separates them. Now bring the speeds within Δv of each other and they merge.</p>
+      <p>3. <b>Noise.</b> SNR −15 dB: the cube looks like noise, yet both spots survive in the map. Gain = matched filter (10·log₁₀ L) + Doppler DFT (10·log₁₀ M).</p>
+      <p>4. <b>Clutter.</b> Switch clutter on: a bright column appears at 0 m/s. The moving targets stay clear of it. A target with v ≈ 0 would hide in it.</p>
+      <p>5. The bottom plot is project Part 2 a: |DFT| of y[n<sub>target</sub>, m] at target 1's range bin, against speed.</p>
+    </div>
+  </div>
+
+  <div class="codehead"><span>Doppler processing in Python (continues the chapter 4 code: x, N, fs, k0, Pr)</span></div>
+<pre class="code"><code>M, PRF, fc, v = 64, 1/PRI, 2e9, 150.0
+lam = c/fc
+fD  = 2*v/lam                                  # Doppler shift (v > 0: approaching)
+
+Y = np.zeros((N, M), complex)                  # data cube: rows = range bins, columns = pulses
+for m in range(M):
+    Y[k0:k0+L, m] = np.sqrt(Pr)*x*np.exp(-1j*4*np.pi*R0/lam)*np.exp(1j*2*np.pi*fD*m/PRF)
+
+# Part 2 a/b: slow-time DFT at the target bin
+s  = Y[k0, :]                                  # y[n_target, m], m = 0..M-1
+S  = np.fft.fftshift(np.fft.fft(s, M))
+f  = (np.arange(M) - M//2) * PRF/M             # Doppler axis after fftshift
+kD = np.argmax(np.abs(S))
+print("Doppler bin", kD - M//2, " v_hat =", f[kD]*lam/2, "m/s")
+
+# Part 2 c: range-Doppler map = DFT along slow time for every range bin
+RD = np.fft.fftshift(np.fft.fft(Y, M, axis=1), axes=1)
+# plot 20*log10(abs(RD)) with range on one axis and f*lam/2 on the other</code></pre>
+
+  <div class="box mistake"><div class="lbl">Common mistakes in chapter 5</div><ul>
+    <li>Forgetting the 2 in f<sub>D</sub> = 2v/λ, or using f<sub>s</sub> instead of PRF in the Doppler axis. Slow time is sampled at PRF.</li>
+    <li>Reading the DFT index without fftshift: bins above M/2 are negative frequencies.</li>
+    <li>Thinking a higher f<sub>s</sub> or zero-padding improves Δv. Only a longer CPI (larger M or longer PRI) does: Δf<sub>D</sub> = 1/(MT).</li>
+    <li>Taking the DFT along the wrong dimension of the matrix (MATLAB <code>fft</code> works on columns by default).</li>
+    <li>Choosing a speed above v<sub>ua</sub> = λ·PRF/4: the estimate will be wrong but look perfectly confident.</li>
+    <li>Plotting the map with linear magnitude: weak targets disappear. Use dB.</li>
+  </ul></div>
+  <label class="done-row"><input type="checkbox" class="done" data-sec="doppler"> I've finished chapter 5</label>
+</section>
+
+<!-- =====================================================================
      CALCULATOR
 ===================================================================== -->
 <section class="topic" id="calc">
   <div class="eyebrow">Worksheet helper</div>
   <h2>Parameter calculator</h2>
-  <p>Type the numbers from a problem (scientific notation works, e.g. 2e5). Every result shows the formula with your numbers substituted, so you can follow the working. It starts with the week 7c slide values (f<sub>s</sub> = 2·10⁵ Hz, PRI = 1 ms, DC = 0.1, R₀ = 3.7 km).</p>
+  <p>Type the numbers from a problem (scientific notation works, e.g. 2e5). Every result shows the formula with your numbers substituted, so you can follow the working. It starts with the week 7c slide values (f<sub>s</sub> = 2·10⁵ Hz, PRI = 1 ms, DC = 0.1, R₀ = 3.7 km, M = 20), the week 7a sheet's f<sub>c</sub> = 1 GHz and a 50 m/s target.</p>
   <div class="lab">
     <div class="controls">
-      <div class="ctl"><label for="cFs">Sampling rate f<sub>s</sub> (Hz)</label><input type="text" id="cFs" value="2e5" inputmode="decimal"></div>
+      <div class="ctl"><label for="cFs"><span>Sampling rate f<sub>s</sub> (Hz)</span></label><input type="text" id="cFs" value="2e5" inputmode="decimal"></div>
       <div class="ctl"><label for="cPri">PRI (s)</label><input type="text" id="cPri" value="1e-3" inputmode="decimal"></div>
       <div class="ctl"><label for="cDc">Duty cycle (0–1)</label><input type="text" id="cDc" value="0.1" inputmode="decimal"></div>
       <div class="ctl"><label for="cTau">or pulse width τ (s), overrides DC</label><input type="text" id="cTau" value="" placeholder="leave empty to use DC" inputmode="decimal"></div>
       <div class="ctl"><label for="cR">Target range R₀ (m)</label><input type="text" id="cR" value="3700" inputmode="decimal"></div>
       <div class="ctl"><label for="cN">Chips per pulse N (1 = plain)</label><input type="text" id="cN" value="1" inputmode="decimal"></div>
+      <div class="ctl"><label for="cFc"><span>Carrier f<sub>c</sub> (Hz) · Part 2</span></label><input type="text" id="cFc" value="1e9" inputmode="decimal"></div>
+      <div class="ctl"><label for="cV">Target speed v (m/s, + approaching)</label><input type="text" id="cV" value="50" inputmode="decimal"></div>
+      <div class="ctl"><label for="cM">Number of pulses M</label><input type="text" id="cM" value="20" inputmode="decimal"></div>
     </div>
     <div class="tablewrap"><table><thead><tr><th>Quantity</th><th>Formula</th><th>Working</th><th>Result</th></tr></thead><tbody id="calcBody"></tbody></table></div>
   </div>
@@ -1175,10 +1409,82 @@ bind(['bkSnr','bkR1','bkR2','bkA2'],[v=>v+' dB',v=>si(v,'m'),v=>si(v,'m'),v=>v+'
 ['bkType','bkN','bkTwo'].forEach(id=>$(id).addEventListener('change',barker));
 $('bkNoise').addEventListener('click',()=>{bkSeed=Math.floor(Math.random()*1e9);barker();});
 
+
+/* ===== 5 heatmap helper (viridis-like) ===== */
+const VIR=[[68,1,84],[72,40,120],[62,74,137],[49,104,142],[38,130,142],[31,158,137],[53,183,121],[109,205,89],[180,222,44],[253,231,37]];
+function cmap(t){t=Math.max(0,Math.min(1,t));const p=t*(VIR.length-1),i=Math.min(VIR.length-2,Math.floor(p)),f=p-i;return VIR[i].map((a,j)=>Math.round(a+(VIR[i+1][j]-a)*f));}
+function heat(cv,o){
+  const P=plot(cv,{x:o.x,y:o.y,xlabel:o.xlabel,ylabel:o.ylabel,series:[]});
+  const off=document.createElement('canvas');off.width=o.nx;off.height=o.ny;const g=off.getContext('2d');const img=g.createImageData(o.nx,o.ny);
+  for(let iy=0;iy<o.ny;iy++)for(let ix=0;ix<o.nx;ix++){const[r,gg,b]=cmap(o.val(ix,iy));const p=((o.ny-1-iy)*o.nx+ix)*4;img.data[p]=r;img.data[p+1]=gg;img.data[p+2]=b;img.data[p+3]=255;}
+  g.putImageData(img,0,0);const ctx=P.ctx;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(off,P.m.l,P.m.t,P.pw,P.ph);
+  ctx.font='11px '+css('--font-mono');
+  for(const mk of(o.marks||[])){const x=P.X(mk.x),y=P.Y(mk.y);ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.stroke();ctx.fillStyle='#ffffff';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(mk.label,x+10,y-4);}
+  ctx.restore();ctx.strokeStyle=rgba(css('--ink'),.35);ctx.strokeRect(P.m.l+.5,P.m.t+.5,P.pw-1,P.ph-1);
+  if(o.cbar){ctx.fillStyle=css('--muted');ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(o.cbar,P.m.l+P.pw-4,P.m.t+4);}
+  return P;
+}
+const wrapF=(f,P)=>((f+P/2)%P+P)%P-P/2;
+
+/* ===== 5.5 slow-time DFT lab ===== */
+let dpSeed=777;
+function dpLab(){
+  const v=+$('dpV').value,fc=+$('dpFc').value,PRF=+$('dpPrf').value*1e3,M=+$('dpM').value,K=M*(+$('dpK').value),snr=+$('dpSnr').value;
+  const lam=c/fc,fD=2*v/lam,T=1/PRF,vua=lam*PRF/4,dv=lam/2*PRF/M;
+  seed=dpSeed;const sig=Math.sqrt(Math.pow(10,-snr/10)/2);
+  const re=[],im=[],ms=[];for(let m=0;m<M;m++){const p=0.6+2*Math.PI*fD*m*T;re.push(Math.cos(p)+sig*gauss());im.push(Math.sin(p)+sig*gauss());ms.push(m);}
+  const dft=KK=>{const mag=[],vs=[];for(let k=0;k<KK;k++){const kk=k-KK/2;let a=0,b=0;for(let m=0;m<M;m++){const w=-2*Math.PI*kk*m/KK,cs=Math.cos(w),sn=Math.sin(w);a+=re[m]*cs-im[m]*sn;b+=re[m]*sn+im[m]*cs;}mag.push(Math.hypot(a,b));vs.push(kk*PRF/KK*lam/2);}return{mag,vs};};
+  const D=dft(M),Z=K>M?dft(K):null;
+  const ya=Math.max(1.5,...re.map(Math.abs),...im.map(Math.abs));
+  plot($('cvDp1'),{x:[-0.5,M-0.5],y:[-ya,ya],xlabel:'slow time: pulse index m',ylabel:'y[n_t,m]',series:[{xs:ms,ys:re,color:css('--tx'),stem:true,r:2.2,width:1.2},{xs:ms.map(m=>m+0.25),ys:im,color:css('--echo'),stem:true,r:2.2,width:1.2}],hlines:[{y:0,color:css('--muted'),label:'teal = Re, orange = Im'}]});
+  let kb=0;for(let k=1;k<M;k++)if(D.mag[k]>D.mag[kb])kb=k;
+  const vhat=D.vs[kb],va=wrapF(fD,PRF)*lam/2,ali=Math.abs(v)>=vua;
+  const ser=[];if(Z)ser.push({xs:Z.vs,ys:Z.mag,color:css('--muted'),width:1.2});ser.push({xs:D.vs,ys:D.mag,color:css('--mf'),stem:true,r:3});
+  const ymax=Math.max(...D.mag,...(Z?Z.mag:[0]))*1.12;
+  plot($('cvDp2'),{x:[-vua,vua],y:[0,ymax],xlabel:'speed v = f·λ/2 (m/s), after fftshift',ylabel:'|DFT|',series:ser,vlines:[{x:va,color:css('--echo'),label:ali?'apparent (aliased) v':'true v'}]});
+  ro('dpRO',[['λ = c/fc',si(lam,'m')],['f_D = 2v/λ',si(fD,'Hz')],['CPI = M·T',si(M*T,'s')],['Δf_D = PRF/M',si(PRF/M,'Hz')],['Δv = λ·PRF/(2M)',num(dv,4)+' m/s'],['v_ua = λ·PRF/4',num(vua,4)+' m/s'],['Doppler bin (signed)',`${kb-M/2}  (MATLAB idx ${kb+1})`],['v̂ = bin·Δv',num(vhat,4)+' m/s'],['status',ali?`aliased: |v| ≥ v_ua, reads ${num(va,4)} m/s`:`ok, error ${num(vhat-v,3)} m/s`,ali?'bad':'ok']]);
+}
+bind(['dpV','dpPrf','dpSnr'],[v=>v+' m/s',v=>v+' kHz',v=>v+' dB'],dpLab);
+['dpFc','dpM','dpK'].forEach(id=>$(id).addEventListener('change',dpLab));
+
+/* ===== 5.7 range-Doppler lab ===== */
+let rdSeed=99;
+function rdLab(){
+  const fc=2e9,lam=c/fc,PRF=1e4,T=1/PRF,fs=4e6,spc=4,code=[1,1,-1];
+  const x=[];code.forEach(v=>{for(let i=0;i<spc;i++)x.push(v);});const L=x.length;
+  const N=Math.round(T*fs),M=+$('rdM').value,snr=+$('rdSnr').value,mf=$('rdMf').value==='1',cl=$('rdCl').value==='1';
+  const bin=c/(2*fs),dv=lam/2*PRF/M,vua=lam*PRF/4;
+  const tg=[[+$('rdR1').value,+$('rdV1').value,1],[+$('rdR2').value,+$('rdV2').value,1]];
+  if(cl)for(const R of[1800,3300,6800,11200])tg.push([R,0,10]);
+  seed=rdSeed;const sig=Math.sqrt(Math.pow(10,-snr/10)/2);
+  const yr=new Float64Array(N*M),yi=new Float64Array(N*M);
+  for(let i=0;i<N*M;i++){yr[i]=sig*gauss();yi[i]=sig*gauss();}
+  for(const[R,v,a]of tg){const k0=Math.round(2*R/c*fs),fD=2*v/lam;for(let m=0;m<M;m++){const p=-4*Math.PI*R/lam+2*Math.PI*fD*m*T,cr=a*Math.cos(p),ci=a*Math.sin(p);for(let i=0;i<L;i++){const n=k0+i;if(n<N){yr[n*M+m]+=cr*x[i];yi[n*M+m]+=ci*x[i];}}}}
+  let zr=yr,zi=yi;
+  if(mf){zr=new Float64Array(N*M);zi=new Float64Array(N*M);for(let n=0;n<N;n++)for(let m=0;m<M;m++){let a=0,b=0;for(let i=0;i<L&&n+i<N;i++){a+=yr[(n+i)*M+m]*x[i];b+=yi[(n+i)*M+m]*x[i];}zr[n*M+m]=a;zi[n*M+m]=b;}}
+  const cs=new Float64Array(M*M),sn=new Float64Array(M*M);for(let k=0;k<M;k++)for(let m=0;m<M;m++){const w=-2*Math.PI*(k-M/2)*m/M;cs[k*M+m]=Math.cos(w);sn[k*M+m]=Math.sin(w);}
+  const RD=new Float64Array(N*M);let best=0,bmax=0;
+  for(let n=0;n<N;n++)for(let k=0;k<M;k++){let a=0,b=0;for(let m=0;m<M;m++){const r=zr[n*M+m],i=zi[n*M+m],C=cs[k*M+m],S=sn[k*M+m];a+=r*C-i*S;b+=r*S+i*C;}const v=Math.hypot(a,b);RD[n*M+k]=v;if(v>bmax){bmax=v;best=n*M+k;}}
+  const cube=new Float64Array(N*M);let cmax=0;for(let i=0;i<N*M;i++){cube[i]=Math.hypot(zr[i],zi[i]);if(cube[i]>cmax)cmax=cube[i];}
+  const dB=(v,mx)=>(20*Math.log10(v/mx+1e-12)+40)/40;
+  const Rk=n=>n*bin/1e3;
+  heat($('cvRdCube'),{x:[-0.5,M-0.5],y:[-bin/2e3,Rk(N-0.5)],nx:M,ny:N,val:(ix,iy)=>dB(cube[iy*M+ix],cmax),xlabel:'slow time: pulse index m',ylabel:'range (km)',cbar:(mf?'|z[n,m]|':'|y[n,m]|')+' dB, 40 dB span'});
+  const vAx=k=>(k-M/2)*dv;
+  const marks=tg.slice(0,2).map(([R,v],j)=>({x:wrapF(2*v/lam,PRF)*lam/2,y:R/1e3,label:'T'+(j+1)}));
+  heat($('cvRdMap'),{x:[vAx(-0.5),vAx(M-0.5)],y:[-bin/2e3,Rk(N-0.5)],nx:M,ny:N,val:(ix,iy)=>dB(RD[iy*M+ix],bmax),xlabel:'speed (m/s), Doppler DFT along slow time + fftshift',ylabel:'range (km)',marks,cbar:'range-Doppler |·| dB, 40 dB span'});
+  const n1=Math.round(2*tg[0][0]/c*fs);const cut=[],cv=[];for(let k=0;k<M;k++){cut.push(RD[n1*M+k]);cv.push(vAx(k));}
+  plot($('cvRdCut'),{x:[vAx(-0.5),vAx(M-0.5)],y:[0,Math.max(...cut)*1.15+1e-9],xlabel:`|DFT| of ${mf?'z':'y'}[n_target, m] at target 1's range bin n = ${n1} (speed, m/s)`,ylabel:'|Y[k]|',series:[{xs:cv,ys:cut,color:css('--mf'),stem:true,r:2.6}],vlines:[{x:marks[0].x,color:css('--echo'),label:'true v₁'}]});
+  const bn=Math.floor(best/M),bk=best%M;
+  ro('rdRO',[['range bin c/(2fs)',si(bin,'m')],['range resolution cτc/2',si(c*1e-6/2,'m')],['R_ua',si(c*(T-L/fs)/2,'m')],['Δv = λ·PRF/(2M)',num(dv,4)+' m/s'],['v_ua = λ·PRF/4',num(vua,4)+' m/s'],['strongest cell',`n = ${bn}, k = ${bk-M/2}`],['→ R̂, v̂',`${si(bn*bin,'m')}, ${num(vAx(bk),4)} m/s`],['processing gain',mf?`${num(10*Math.log10(L),3)} + ${num(10*Math.log10(M),3)} dB`:`${num(10*Math.log10(M),3)} dB (Doppler only)`]]);
+}
+bind(['rdR1','rdV1','rdR2','rdV2','rdSnr'],[v=>si(v,'m'),v=>v+' m/s',v=>si(v,'m'),v=>v+' m/s',v=>v+' dB'],rdLab);
+['rdM','rdMf','rdCl'].forEach(id=>$(id).addEventListener('change',rdLab));
+$('rdNoise').addEventListener('click',()=>{rdSeed=Math.floor(Math.random()*1e9);rdLab();});
+
 /* ===== calculator ===== */
 function calc(){
   const g=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:NaN;};
-  const fs=g('cFs'),PRI=g('cPri'),DC=g('cDc'),R0=g('cR'),N=Math.max(1,Math.round(g('cN')||1));let tau=g('cTau');const fromDC=!isFinite(tau);if(fromDC)tau=DC*PRI;
+  const fs=g('cFs'),PRI=g('cPri'),DC=g('cDc'),R0=g('cR'),N=Math.max(1,Math.round(g('cN')||1)),fc=g('cFc'),v=g('cV'),M=Math.max(1,Math.round(g('cM')||1));let tau=g('cTau');const fromDC=!isFinite(tau);if(fromDC)tau=DC*PRI;
   const tc=tau/N,B=1/tc,dR=c*tc/2,bin=c/(2*fs),Rua=c*(PRI-tau)/2,Ns=PRI*fs,L=tau*fs,t0=2*R0/c,k0=Math.round(t0*fs);
   const e=v=>num(v,4);
   const rows=[
@@ -1200,9 +1506,22 @@ function calc(){
     ['Estimated range','R̂ = c·k₀/(2fs)',`3e8 × ${k0} / (2 × ${e(fs)})`,si(c*k0/(2*fs),'m')+`  (error ${si(c*k0/(2*fs)-R0,'m')})`],
     ['Status','t₀ vs PRI − τ',`${e(t0)} vs ${e(PRI-tau)}`,t0<PRI-tau&&t0>=tau?'<span class="ok">unambiguous</span>':t0<tau?'<span class="bad">inside minimum range</span>':'<span class="bad">beyond R_ua: ambiguous or eclipsed</span>']
   ];
+  const PRF=1/PRI,lam=c/fc,fD=2*v/lam,fa=wrapF(fD,PRF),kb=Math.round(fa*M/PRF),kw=kb>=M/2?kb-M:kb,vua=lam*PRF/4,dv=lam/2*PRF/M;
+  rows.push(
+    ['Wavelength λ','λ = c/fc',`3e8 / ${e(fc)}`,si(lam,'m')],
+    ['Doppler shift f_D','f_D = 2v/λ',`2 × ${e(v)} / ${e(lam)}`,si(fD,'Hz')],
+    ['CPI (burst duration)','M·PRI',`${M} × ${e(PRI)}`,si(M*PRI,'s')],
+    ['Doppler resolution','Δf_D = PRF/M = 1/(M·PRI)',`${e(PRF)} / ${M}`,si(PRF/M,'Hz')],
+    ['Speed resolution','Δv = (λ/2)·Δf_D',`${e(lam/2)} × ${e(PRF/M)}`,num(dv,4)+' m/s'],
+    ['Max unambiguous speed','v_ua = λ·PRF/4',`${e(lam)} × ${e(PRF)} / 4`,'± '+num(vua,4)+' m/s'],
+    ['Doppler bin (signed)','k = round(f_D·M/PRF), wrapped',`round(${e(fa*M/PRF)})`,`${kw}  (MATLAB idx after fftshift: ${kw+Math.floor(M/2)+1})`],
+    ['Estimated speed','v̂ = k·Δv',`${kw} × ${e(dv)}`,num(kw*dv,4)+' m/s'],
+    ['Doppler status','|v| vs v_ua',`${e(Math.abs(v))} vs ${e(vua)}`,Math.abs(v)<vua?'<span class="ok">no aliasing</span>':`<span class="bad">aliased: reads ${num(fa*lam/2,4)} m/s</span>`],
+    ['Range migration','v·M·PRI vs ΔR_bin',`${e(Math.abs(v)*M*PRI)} vs ${e(bin)}`,Math.abs(v)*M*PRI<bin?'<span class="ok">negligible (keep k₀ fixed)</span>':'<span class="warn">target crosses bins during the burst</span>']
+  );
   $('calcBody').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="mono"><b>${r[3]}</b></td></tr>`).join('');
 }
-['cFs','cPri','cDc','cTau','cR','cN'].forEach(id=>$(id).addEventListener('input',calc));calc();
+['cFs','cPri','cDc','cTau','cR','cN','cFc','cV','cM'].forEach(id=>$(id).addEventListener('input',calc));calc();
 
 /* ===== quiz ===== */
 let right=0,tried=0;const score=()=>{$('scoreTop').textContent=`score ${right} / ${tried}`;};
@@ -1221,6 +1540,12 @@ const GENS=[
  ()=>{const n=pick([5,7,11,13]);const a=20*Math.log10(1/n);return{tag:'Barker',q:`What is the peak sidelobe level of a Barker-${n} code's matched-filter output, in dB?`,a,u:'dB',s:`peak = N = ${n}, largest sidelobe = 1\nPSL = 20·log₁₀(1/${n}) = ${num(a)} dB`};},
  ()=>{const k=pick([2,3,4]);const a=40*Math.log10(k);return{tag:'radar equation',q:`A target moves from range R to ${k}R. By how many dB does the received power drop?`,a,u:'dB',s:`P_r ∝ 1/R⁴, so the ratio is ${k}⁴ = ${Math.pow(k,4)}\n10·log₁₀(${Math.pow(k,4)}) = 40·log₁₀(${k}) = ${num(a)} dB`};},
  ()=>{const f=pick([1,3,10,24,77]);const a=c/(f*1e9)*100;return{tag:'wavelength',q:`What is the wavelength of a ${f} GHz radar, in cm?`,a,u:'cm',s:`λ = c/f = 3·10⁸ / ${f}·10⁹ = ${num(a/100)} m = ${num(a)} cm`};},
+ ()=>{const v=pick([30,100,250,300]),f=pick([1,3,10,24]);const a=2*v*f*1e9/c/1e3;return{tag:'Doppler',q:`A target approaches at v = ${v} m/s. The radar's carrier is ${f} GHz. What is the Doppler shift f_D?`,a,u:'kHz',s:`λ = c/f_c = ${num(c/(f*1e9))} m\nf_D = 2v/λ = 2 × ${v} / ${num(c/(f*1e9))} = ${num(a*1e3)} Hz = ${num(a)} kHz`};},
+ ()=>{const p=pick([1,2,5,10]),M=pick([16,32,64,128]);const a=p*1e3/M;return{tag:'Doppler resolution',q:`PRF = ${p} kHz and the burst has M = ${M} pulses. What is the Doppler resolution Δf_D?`,a,u:'Hz',s:`Δf_D = PRF/M = 1/(M·PRI) = ${p*1e3}/${M} = ${num(a)} Hz`};},
+ ()=>{const f=pick([1,2,10]),p=pick([1,5,10]),M=pick([32,64,128]);const a=c/(2*f*1e9)*p*1e3/M;return{tag:'speed resolution',q:`f_c = ${f} GHz, PRF = ${p} kHz, M = ${M} pulses. What is the speed resolution Δv?`,a,u:'m/s',s:`Δf_D = PRF/M = ${num(p*1e3/M)} Hz\nΔv = (c/2f_c)·Δf_D = ${num(c/(2*f*1e9))} × ${num(p*1e3/M)} = ${num(a)} m/s`};},
+ ()=>{const f=pick([1,3,10]),p=pick([1,2,5,10]);const a=c/(f*1e9)*p*1e3/4;return{tag:'Doppler aliasing',q:`f_c = ${f} GHz and PRF = ${p} kHz. What is the maximum unambiguous speed v_ua?`,a,u:'m/s',s:`|f_D| < PRF/2  ⇒  2v/λ < PRF/2  ⇒  v < λ·PRF/4\nλ = ${num(c/(f*1e9))} m\nv_ua = ${num(c/(f*1e9))} × ${p*1e3} / 4 = ${num(a)} m/s`};},
+ ()=>{const M=pick([32,64]),f=pick([1,2]),p=pick([1,2,4]);let k;do{k=Math.floor(Math.random()*M);}while(k===M/2);const kk=k-M/2;const a=kk*p*1e3/M*c/(f*1e9)/2;return{tag:'Doppler bin',q:`f_c = ${f} GHz, PRF = ${p} kHz, M = ${M}. After fftshift, the slow-time DFT peaks at MATLAB index ${k+1} (1-based). What speed does that give?`,a,u:'m/s',s:`0-based index = ${k}, signed bin = ${k} − M/2 = ${kk}\nf̂_D = ${kk} × PRF/M = ${num(kk*p*1e3/M)} Hz\nv̂ = f̂_D·λ/2 = ${num(kk*p*1e3/M)} × ${num(c/(f*1e9)/2)} = ${num(a)} m/s`};},
+ ()=>{const v=pick([90,110,120,140]);const a=v-150;return{tag:'Doppler aliasing',q:`f_c = 1 GHz, PRF = 1 kHz. A target approaches at ${v} m/s. What speed does the radar report?`,a,u:'m/s',s:`λ = 0.3 m, f_D = 2v/λ = ${num(2*v/0.3)} Hz > PRF/2 = 500 Hz: aliased\nf_app = f_D − PRF = ${num(2*v/0.3-1000)} Hz\nv_app = f_app·λ/2 = ${num(a)} m/s (v_ua = 75 m/s)`};},
  ()=>{const fs=pick([16,32,64,128]),N=pick([16,32,64,128]);const a=fs/N;return{tag:'DFT',q:`A tone is observed for N = ${N} samples at f_s = ${fs} Hz, then zero-padded to 1024 points. What is the frequency resolution?`,a,u:'Hz',s:`Resolution ≈ f_s/N = ${fs}/${N} = ${num(a)} Hz\nZero-padding to 1024 does not change it.`};}
 ];
 let cur;
@@ -1251,6 +1576,13 @@ const MCQ=[
  ['Barker-13 compared with a plain pulse of the same length:',['same bandwidth, more energy','about 13× the bandwidth, same energy','13× less energy','same resolution'],1,'Chips are 13× shorter, so the bandwidth grows ~13× and ΔR improves 13×. Energy is still A²τ.'],
  ['What makes a Barker code special?',['It has the widest bandwidth','All autocorrelation sidelobes have magnitude ≤ 1','It has the most energy','It is immune to Doppler'],1,'Any ±1 code widens the bandwidth equally. Barker codes are the ones whose sidelobes are as small as possible.'],
  ['A weak target 3 chips away from a strong one may be missed with Barker-13 because…',['of range ambiguity','it falls below the strong target\'s −22.3 dB sidelobes','the bins are too wide','of spectral leakage'],1,'Sidelobes of a strong echo can be larger than the main peak of a weak one. This is sidelobe masking.'],
+ ['A target moves straight towards the radar (course convention R(t) = R₀ − vt). Its Doppler shift is…',['negative','zero','positive','equal to the PRF'],2,'R(t) = R₀ − vt with v > 0 (approaching) gives the phase term e^{+j2πf_D t} with f_D = 2v/λ > 0. Receding targets give negative f_D.'],
+ ['Why can one pulse not measure Doppler in the course model?',['The bandwidth is too small','The phase change 2πf_D·τ inside the pulse is negligible','The matched filter removes it','Doppler only exists in passband'],1,'f_D is a few kHz while τ is microseconds, so the phase barely moves inside a pulse. Across pulses it advances by 2πf_D·T each time, which the slow-time DFT measures.'],
+ ['The slow-time samples y[n_target, m] are sampled at…',['f_s','PRF','f_c','1/τ'],1,'One sample per pulse: the slow-time sampling rate is 1/T = PRF. The Doppler axis therefore runs from −PRF/2 to +PRF/2.'],
+ ['To halve the speed resolution Δv you can…',['double f_s','zero-pad the DFT to 2M','double the number of pulses M','halve the pulse width'],2,'Δv = (λ/2)·PRF/M: it depends on the CPI M·T. Zero-padding only interpolates the same asinc; f_s and τ affect range, not Doppler.'],
+ ['Raising the PRF…',['increases both R_ua and v_ua','increases v_ua but decreases R_ua','decreases v_ua but increases R_ua','changes neither'],1,'v_ua = λ·PRF/4 grows, R_ua = c/(2·PRF) shrinks. Their product cλ/8 is fixed by the carrier.'],
+ ['In a range-Doppler map, stationary clutter (buildings, ground) appears…',['at zero speed','at v_ua','at zero range','spread evenly over the map'],0,'Stationary objects have f_D = 0. Doppler processing keeps moving targets away from that zero-Doppler column (week 7b p.5).'],
+ ['In the data cube (before the Doppler DFT) a moving target looks like…',['a single bright cell','a horizontal stripe at its range bin across all pulses','a diagonal line','nothing, it is below the noise'],1,'Its magnitude is the same in every pulse; only the phase rotates. The Doppler DFT along the stripe turns it into one spot at (range, speed).'],
  ['Spectral leakage appears when…',['the tone falls between DFT bins','N is a power of two','the signal is complex','fs is too high'],0,'If f₀ is not an integer multiple of fs/K, no bin sits on the peak and the asinc sidelobes are sampled at non-zero points.']
 ];
 $('mcqs').innerHTML=MCQ.map((q,i)=>`<div class="mcq" data-i="${i}"><b>${i+1}. ${q[0]}</b><div class="opts">${q[1].map((o,j)=>`<button data-j="${j}">${o}</button>`).join('')}</div><div class="why" hidden></div></div>`).join('');
